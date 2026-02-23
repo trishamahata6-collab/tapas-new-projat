@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Food Grain Analysis Report</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Food Grain Analyzer <span class="badge">Professional</span></h1>
+            <p class="subtitle">Automated Lentil (Dal) Count & Color Detection Report</p>
+
+            <div class="upload-container">
+                <label for="fileUpload" class="upload-btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    Upload New Grain Image
+                </label>
+                <input type="file" id="fileUpload" accept="image/*" style="display: none;">
+                <p class="upload-hint">Supported formats: JPG, PNG, WEBP</p>
+            </div>
+        </header>
+
+        <main>
+            <section class="image-section">
+                <div class="card">
+                    <h2>Annotated Analysis</h2>
+                    <div class="image-container">
+                        <img src="annotated_lentils.jpg" alt="Annotated Grains" id="analysisImage">
+                    </div>
+                    <div class="image-caption">Each grain is marked with a red circle and tracking ID (1-35).</div>
+                </div>
+            </section>
+
+            <section class="data-section">
+                <div class="card summary-card">
+                    <h2>Summary Report</h2>
+                    <div class="stats-grid">
+                        <div class="stat-box total"><span class="label">Total Grains</span><span class="value">15</span>
+                        </div>
+                        <div class="stat-box primary"><span class="label">Orange/Red</span><span
+                                class="value">12</span><span class="sub">80.0%</span>
+                        </div>
+                        <div class="stat-box secondary"><span class="label">Yellow/Orange</span><span
+                                class="value">0</span><span class="sub">0.0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card table-card">
+                    <h2>Detailed Breakdown</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Grain Type</th>
+                                <th>Count</th>
+                                <th>Percentage</th>
+                                <th>Quality Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><span class="dot orange"></span> Split Red Lentils (Orange)</td>
+                                <td>23</td>
+                                <td>65.7%</td>
+                                <td><span class="status ok">Standard</span></td>
+                            </tr>
+                            <tr>
+                                <td><span class="dot yellow"></span> Yellow Variant</td>
+                                <td>12</td>
+                                <td>34.3%</td>
+                                <td><span class="status alert">Mixed</span></td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td><strong>Total</strong></td>
+                                <td colspan="3"><strong>35 Grains Detected</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <button onclick="window.print()" class="print-btn">Print Analysis Report</button>
+            <p>Generated on: <span id="timestamp"></span></p>
+        </footer>
+    </div>
+
+    <script>
+        document.getElementById('timestamp').innerText = new Date().toLocaleString();
+
+        const fileUpload = document.getElementById('fileUpload');
+        const analysisImage = document.getElementById('analysisImage');
+        const headerTitle = document.querySelector('h2');
+
+        fileUpload.addEventListener('change', async function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Show local preview immediately
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    analysisImage.src = event.target.result;
+                    headerTitle.innerHTML = 'Status: Processing Analysis...';
+                };
+                reader.readAsDataURL(file);
+
+                // Send to backend for parsing
+                const formData = new FormData();
+                formData.append('image', file);
+
+                try {
+                    const response = await fetch('/analyze', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        const results = await response.json();
+                        updateDashboard(results);
+                        headerTitle.innerHTML = 'Status: Analysis Complete';
+                        // Refresh the image to show annotations
+                        analysisImage.src = 'annotated_lentils.jpg?t=' + new Date().getTime();
+                    } else {
+                        throw new Error('Analysis failed');
+                    }
+                } catch (error) {
+                    console.error(error);
+                    headerTitle.innerHTML = 'Status: Analysis Error';
+                    alert("Analysis Error: Make sure you are running 'python app.py'");
+                }
+            }
+        });
+
+        function updateDashboard(data) {
+            // Update Total
+            document.querySelector('.total .value').innerText = data.total;
+
+            // Update Orange
+            document.querySelector('.primary .value').innerText = data.orange;
+            document.querySelector('.primary .sub').innerText = data.orange_pct + '%';
+
+            // Update Yellow
+            document.querySelector('.secondary .value').innerText = data.yellow;
+            document.querySelector('.secondary .sub').innerText = data.yellow_pct + '%';
+
+            // Update Table
+            const rows = document.querySelectorAll('tbody tr');
+            rows[0].querySelectorAll('td')[1].innerText = data.orange;
+            rows[0].querySelectorAll('td')[2].innerText = data.orange_pct + '%';
+
+            rows[1].querySelectorAll('td')[1].innerText = data.yellow;
+            rows[1].querySelectorAll('td')[2].innerText = data.yellow_pct + '%';
+
+            document.querySelector('tfoot td[colspan="3"] strong').innerText = data.total + ' Grains Detected';
+        }
+    </script>
+</body>
+
+</html>
